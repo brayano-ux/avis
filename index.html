@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MbemLevel — Avis</title>
+<style>
+  :root {
+    --cover: #1E3A5F;
+    --paper: #F7F6F1;
+    --ink: #20242B;
+    --pencil: #67707B;
+    --red: #A73B2E;
+    --green: #2D5016;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .page { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; }
+
+  .header {
+    background: linear-gradient(160deg, var(--cover) 0%, #12283F 100%);
+    color: #EAF0F7;
+    padding: 28px 20px;
+    text-align: center;
+  }
+  .header h1 { margin: 0 0 4px; font-size: 24px; }
+  .header p { margin: 0; font-size: 13px; color: #C4D5E6; }
+
+  .welcome { padding: 18px 20px; background: #EEF3F8; border-bottom: 1px solid #DCE3EA; }
+  .welcome p { margin: 0; font-size: 14.5px; color: var(--pencil); }
+
+  form { padding: 20px; border-bottom: 8px solid var(--paper); }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .field input, .field textarea, .field select {
+    width: 100%; padding: 10px 12px; border: 1px solid #D5D9DE;
+    border-radius: 6px; font-size: 14px; font-family: inherit;
+  }
+  .field input.invalid, .field textarea.invalid, .field select.invalid { border-color: var(--red); }
+  .error { display: block; color: var(--red); font-size: 12.5px; margin-top: 5px; min-height: 15px; }
+
+  .submit {
+    width: 100%; padding: 12px; background: var(--cover); color: #fff;
+    border: none; border-radius: 6px; font-size: 14.5px; font-weight: 600; cursor: pointer;
+  }
+  .submit:disabled { background: #B7C2CE; cursor: not-allowed; }
+
+  .liste-section { padding: 20px; }
+  .liste-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 600; margin-bottom: 14px; font-size: 15px;
+  }
+  .count { background: var(--cover); color: #fff; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+
+  .empty { text-align: center; color: var(--pencil); padding: 30px 10px; font-size: 14px; }
+
+  .card { border: 1px solid #E4E7EB; border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .card-nom { font-weight: 600; font-size: 14.5px; }
+  .card-date { font-size: 11.5px; color: var(--pencil); margin-top: 2px; }
+  .card-note { background: #F0F8E8; color: var(--green); font-weight: 600; font-size: 13px; padding: 3px 10px; border-radius: 12px; }
+  .card-comment { font-size: 14px; margin: 0 0 10px; line-height: 1.5; }
+  .card-footer { text-align: right; }
+  .delete {
+    background: none; border: 1px solid var(--red); color: var(--red);
+    padding: 5px 12px; border-radius: 6px; font-size: 12.5px; cursor: pointer;
+  }
+  .delete:hover { background: #FFF0EC; }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header class="header">
+    <h1>MbemLevel</h1>
+    <p>Cérémonie d'inauguration — 3 août 2026</p>
+  </header>
+
+  <section class="welcome">
+    <p>Bienvenue. Laissez votre avis sur la cérémonie d'inauguration de MbemLevel.</p>
+  </section>
+
+  <form id="avisForm" novalidate>
+    <div class="field">
+      <label for="nom">Nom</label>
+      <input type="text" id="nom" placeholder="Votre nom">
+      <span class="error" id="erreurNom"></span>
+    </div>
+
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" placeholder="votre.email@exemple.com">
+      <span class="error" id="erreurEmail"></span>
+    </div>
+
+    <div class="field">
+      <label for="commentaire">Commentaire</label>
+      <textarea id="commentaire" rows="3" placeholder="Partagez votre avis sur la cérémonie"></textarea>
+      <span class="error" id="erreurCommentaire"></span>
+    </div>
+
+    <div class="field">
+      <label for="note">Note</label>
+      <select id="note">
+        <option value="">Choisir une note</option>
+        <option value="5">5 — Excellent</option>
+        <option value="4">4 — Très bien</option>
+        <option value="3">3 — Bien</option>
+        <option value="2">2 — Moyen</option>
+        <option value="1">1 — Insuffisant</option>
+      </select>
+      <span class="error" id="erreurNote"></span>
+    </div>
+
+    <button type="submit" class="submit" id="submitBtn" disabled>Envoyer mon avis</button>
+  </form>
+
+  <section class="liste-section">
+    <div class="liste-header">
+      <span>Avis</span>
+      <span class="count" id="count">0</span>
+    </div>
+    <div id="listeAvis"></div>
+  </section>
+
+</div>
+
+<script>
+/*
+ * Aucune base de données, aucun backend : les avis vivent uniquement dans
+ * ce tableau JS, en mémoire. Ils disparaissent si tu recharges la page.
+ * C'est le prix à payer pour "sans base de données" -- si tu veux une
+ * persistance entre rechargements, il faudrait utiliser localStorage
+ * (je ne l'ai pas mis par défaut, demande-le si tu en as besoin).
+ */
+let avisListe = [];
+let prochainId = 1;
+
+const champs = {
+  nom: document.getElementById('nom'),
+  email: document.getElementById('email'),
+  commentaire: document.getElementById('commentaire'),
+  note: document.getElementById('note')
+};
+
+const erreurs = {
+  nom: document.getElementById('erreurNom'),
+  email: document.getElementById('erreurEmail'),
+  commentaire: document.getElementById('erreurCommentaire'),
+  note: document.getElementById('erreurNote')
+};
+
+// touched : un champ n'affiche son erreur qu'après avoir été quitté (blur) une première fois
+const touched = { nom: false, email: false, commentaire: false, note: false };
+
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const submitBtn = document.getElementById('submitBtn');
+
+function validerChamp(nom) {
+  const valeur = champs[nom].value.trim();
+  let message = '';
+
+  if (nom === 'nom' && valeur.length === 0) message = 'Le nom est obligatoire';
+  if (nom === 'email') {
+    if (valeur.length === 0) message = "L'email est obligatoire";
+    else if (!emailRegex.test(valeur)) message = "Format d'email invalide";
+  }
+  if (nom === 'commentaire' && valeur.length === 0) message = 'Le commentaire est obligatoire';
+  if (nom === 'note' && valeur.length === 0) message = 'Merci de choisir une note';
+
+  return message;
+}
+
+function rafraichirErreurs() {
+  let toutValide = true;
+  Object.keys(champs).forEach((nom) => {
+    const message = validerChamp(nom);
+    if (message) toutValide = false;
+    erreurs[nom].textContent = touched[nom] ? message : '';
+    champs[nom].classList.toggle('invalid', touched[nom] && !!message);
+  });
+  submitBtn.disabled = !toutValide;
+  return toutValide;
+}
+
+// blur = le champ a été quitté -> on commence à afficher ses erreurs
+Object.keys(champs).forEach((nom) => {
+  champs[nom].addEventListener('blur', () => {
+    touched[nom] = true;
+    rafraichirErreurs();
+  });
+  champs[nom].addEventListener('input', rafraichirErreurs);
+  champs[nom].addEventListener('change', rafraichirErreurs);
+});
+
+function formatDate(date) {
+  return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) +
+         ', ' + date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function rendreListe() {
+  const container = document.getElementById('listeAvis');
+  document.getElementById('count').textContent = avisListe.length;
+
+  if (avisListe.length === 0) {
+    container.innerHTML = `
+      <div class="empty">
+        <p>Aucun avis pour le moment.</p>
+        <p>Soyez le premier à en laisser un.</p>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = avisListe.map(avis => `
+    <div class="card" data-id="${avis.id}">
+      <div class="card-top">
+        <div>
+          <div class="card-nom">${escapeHtml(avis.nom)}</div>
+          <div class="card-date">${formatDate(avis.date)}</div>
+        </div>
+        <div class="card-note">${avis.note}/5</div>
+      </div>
+      <p class="card-comment">${escapeHtml(avis.commentaire)}</p>
+      <div class="card-footer">
+        <button class="delete" onclick="supprimerAvis(${avis.id})">Supprimer</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// Empêche l'injection HTML si quelqu'un tape des balises dans le formulaire
+function escapeHtml(texte) {
+  const div = document.createElement('div');
+  div.textContent = texte;
+  return div.innerHTML;
+}
+
+function supprimerAvis(id) {
+  avisListe = avisListe.filter(a => a.id !== id);
+  rendreListe();
+}
+
+document.getElementById('avisForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+
+  Object.keys(champs).forEach(nom => touched[nom] = true);
+  const valide = rafraichirErreurs();
+  if (!valide) return;
+
+  avisListe.unshift({
+    id: prochainId++,
+    nom: champs.nom.value.trim(),
+    email: champs.email.value.trim(),
+    commentaire: champs.commentaire.value.trim(),
+    note: Number(champs.note.value),
+    date: new Date()
+  });
+
+  document.getElementById('avisForm').reset();
+  Object.keys(touched).forEach(nom => touched[nom] = false);
+  rafraichirErreurs();
+  rendreListe();
+});
+
+rendreListe();
+</script>
+
+</body>
+</html>
